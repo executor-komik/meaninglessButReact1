@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 // import heroImg from './assets/hero.png'
 // import reactLogo from './assets/react.svg'
 // import viteLogo from './assets/vite.svg'
@@ -16,6 +16,35 @@ import { App as PromiseLessons } from './promiseLessons/App'
 import './promiseLessons/index.css'
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
+const TRANSCRIPTION_RESET_DELAY_MS = 2500
+
+type SpeechRecognitionResult = {
+  isFinal: boolean
+  0: { transcript: string }
+}
+
+type SpeechRecognitionEventLike = {
+  resultIndex: number
+  results: ArrayLike<SpeechRecognitionResult>
+}
+
+type SpeechRecognitionLike = {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike
+}
+
 const getRoutePath = () => {
   const pathname = window.location.pathname
   if (basePath && pathname === basePath) return '/'
@@ -29,12 +58,132 @@ function App() {
   const [path, setPath] = useState(getRoutePath)
   const [isWaving, setIsWaving] = useState(false)
   const [ideaSearch, setIdeaSearch] = useState('')
+  const [isListening, setIsListening] = useState(false)
+  const [hasTranscribed, setHasTranscribed] = useState(false)
+  const [voiceStatus, setVoiceStatus] = useState('')
+  const transcriptRef = useRef('')
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const silenceTimerRef = useRef<number | null>(null)
+  const transcriptionResetTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     const handlePopState = () => setPath(getRoutePath())
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
+
+  useEffect(() => () => {
+    if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current)
+    if (transcriptionResetTimerRef.current !== null) window.clearTimeout(transcriptionResetTimerRef.current)
+    recognitionRef.current?.abort()
+  }, [])
+
+  const startTranscription = () => {
+    if (isListening) {
+      recognitionRef.current?.stop()
+      return
+    }
+
+    const SpeechRecognition = (window as SpeechRecognitionWindow).SpeechRecognition
+      ?? (window as SpeechRecognitionWindow).webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      setVoiceStatus('Speech recognition is not supported in this browser. Try Chrome or Edge.')
+      return
+    }
+
+    transcriptRef.current = ''
+    setHasTranscribed(false)
+    setVoiceStatus('Listening. Your browser handles speech recognition and may use its speech service to process audio.')
+    const recognition = new SpeechRecognition()
+    let recognitionFailed = false
+    recognition.continuous = true
+    recognition.interimResults = false
+    recognition.lang = navigator.language || 'en-US'
+    recognition.onresult = (event) => {
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index]
+        if (result.isFinal) transcriptRef.current += `${result[0].transcript} `
+      }
+
+      if (transcriptRef.current.trim()) {
+        if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current)
+        silenceTimerRef.current = window.setTimeout(() => {
+          setHasTranscribed(true)
+          setVoiceStatus('Speech captured. Your transcript is hidden.')
+          recognition.stop()
+        }, 1400)
+      }
+    }
+    recognition.onerror = (event) => {
+      recognitionFailed = true
+      if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = null
+      setIsListening(false)
+      setVoiceStatus(`Speech recognition error: ${event.error}. Please try again.`)
+      recognitionRef.current = null
+    }
+    recognition.onend = () => {
+      if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = null
+      setIsListening(false)
+      recognitionRef.current = null
+      if (recognitionFailed) return
+      if (transcriptRef.current.trim()) {
+        setHasTranscribed(true)
+        setVoiceStatus('Speech captured. Your transcript is hidden.')
+      } else {
+        setVoiceStatus('No speech was captured. Try again and allow microphone access.')
+      }
+    }
+    recognitionRef.current = recognition
+    try {
+      recognition.start()
+      setIsListening(true)
+    } catch (error) {
+      recognitionRef.current = null
+      setVoiceStatus(error instanceof Error ? error.message : 'Could not start speech recognition.')
+    }
+  }
+
+  const askOutside = async () => {
+    const prompt = transcriptRef.current.trim()
+    if (!prompt) {
+      setVoiceStatus('Transcribe your speech first.')
+      return
+    }
+
+    const chatUrl = `https://chatgpt.com/?prompt=${encodeURIComponent(prompt)}`
+    const chatWindow = window.open(chatUrl, '_blank')
+    if (chatWindow) chatWindow.opener = null
+    const resetTranscription = () => {
+      if (transcriptionResetTimerRef.current !== null) {
+        window.clearTimeout(transcriptionResetTimerRef.current)
+      }
+      transcriptionResetTimerRef.current = window.setTimeout(() => {
+        transcriptRef.current = ''
+        setHasTranscribed(false)
+        setVoiceStatus('')
+        transcriptionResetTimerRef.current = null
+      }, TRANSCRIPTION_RESET_DELAY_MS)
+    }
+
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setVoiceStatus(
+        chatWindow
+          ? 'Transcript added to ChatGPT. Press Enter to send it. The text is copied as a backup.'
+          : 'Transcript copied. ChatGPT could not be opened automatically; open it in a new tab, paste, then press Enter.',
+      )
+    } catch {
+      setVoiceStatus(
+        chatWindow
+          ? 'Transcript added to ChatGPT. Press Enter to send it.'
+          : 'ChatGPT could not be opened automatically. Please try again.',
+      )
+    } finally {
+      resetTranscription()
+    }
+  }
 
   const navigateTo = (route: string) => {
     window.history.pushState({}, '', `${import.meta.env.BASE_URL}${route.replace(/^\//, '')}`)
@@ -63,6 +212,8 @@ function App() {
     'stitch panorama images',
     'negative invert image',
     'trial short video subs gen captions subtitles speech',
+    'transcribe microphone voice speech to text',
+    'ask outside chatgpt prompt',
   ].filter(matchesIdeaSearch).length
 
   const route = path.startsWith('/ideas/') ? path.slice('/ideas'.length) : path
@@ -89,7 +240,7 @@ function App() {
       <main className="dashboard">
         <button className="page__backButton" type="button" onClick={navigateHome}>← Portfolio</button>
         <header className="dashboard__intro">
-          <p className="dashboard__eyebrow">Personal playground · 10 experiments</p>
+          <p className="dashboard__eyebrow">Personal playground · 12 experiments</p>
           <h1>Choose your next move.</h1>
           <p className="dashboard__subtitle">A collection of handy tools, creative experiments, and small things I&apos;m learning.</p>
         </header>
@@ -166,7 +317,31 @@ function App() {
               <span className="ideaButton__arrow" aria-hidden="true">↗</span>
             </button>
           </div>
+          <div className="actionBoard__item actionBoard__item--voiceTranscribe" hidden={!matchesIdeaSearch('transcribe microphone voice speech to text')}>
+            <span className="actionBoard__index">11</span>
+            <button
+              className="ideaButton ideaButton--voiceTranscribe"
+              type="button"
+              onClick={startTranscription}
+              disabled={hasTranscribed}
+            >
+              <span className="ideaButton__icon" aria-hidden="true">◉</span>
+              <span>{isListening ? 'Listening…' : hasTranscribed ? 'Transcribed' : 'Transcribe'}</span>
+            </button>
+          </div>
+          <div className="actionBoard__item actionBoard__item--askOutside" hidden={!matchesIdeaSearch('ask outside chatgpt prompt')}>
+            <span className="actionBoard__index">12</span>
+            <button
+              className="ideaButton ideaButton--askOutside"
+              type="button"
+              onClick={askOutside}
+            >
+              <span className="ideaButton__icon" aria-hidden="true">↗</span>
+              <span>Ask Outside</span>
+            </button>
+          </div>
         </section>
+        {voiceStatus && <p className="voiceStatus" role="status">{voiceStatus}</p>}
         {visibleIdeas === 0 && (
           <p className="ideasSearch__empty">No matching ideas yet. Try another search.</p>
         )}
