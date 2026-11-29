@@ -56,7 +56,8 @@ class AlarmRingingActivity : ComponentActivity() {
     private val userPresentReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_USER_PRESENT) {
-                updateDeviceLockState()
+                deviceUnlocked = true
+                stopVideoAlarmNotification()
             }
         }
     }
@@ -65,7 +66,11 @@ class AlarmRingingActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         alarmId = intent.getIntExtra(EXTRA_ALARM_ID, 0)
         youtubeUrl = intent.getStringExtra(EXTRA_YOUTUBE_URL).orEmpty()
+        registerUserPresentReceiver()
         updateDeviceLockState()
+        if (intent.action == ACTION_OPEN_FROM_NOTIFICATION && deviceUnlocked) {
+            stopVideoAlarmNotification()
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -95,6 +100,35 @@ class AlarmRingingActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        updateDeviceLockState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateDeviceLockState()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (
+            intent.action == ACTION_OPEN_FROM_NOTIFICATION &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        ) {
+            deviceUnlocked = true
+            stopVideoAlarmNotification()
+        }
+    }
+
+    override fun onDestroy() {
+        if (userPresentReceiverRegistered) {
+            unregisterReceiver(userPresentReceiver)
+            userPresentReceiverRegistered = false
+        }
+        super.onDestroy()
+    }
+
+    private fun registerUserPresentReceiver() {
         if (!userPresentReceiverRegistered) {
             ContextCompat.registerReceiver(
                 this,
@@ -104,26 +138,14 @@ class AlarmRingingActivity : ComponentActivity() {
             )
             userPresentReceiverRegistered = true
         }
-        updateDeviceLockState()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        updateDeviceLockState()
-    }
-
-    override fun onStop() {
-        if (userPresentReceiverRegistered) {
-            unregisterReceiver(userPresentReceiver)
-            userPresentReceiverRegistered = false
-        }
-        super.onStop()
     }
 
     private fun updateDeviceLockState() {
-        val isUnlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        deviceUnlocked = isUnlocked
-        if (isUnlocked && alarmId != 0 && YouTubeVideoUrl.extractVideoId(youtubeUrl) != null) {
+        deviceUnlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    }
+
+    private fun stopVideoAlarmNotification() {
+        if (alarmId != 0 && YouTubeVideoUrl.extractVideoId(youtubeUrl) != null) {
             getSystemService(NotificationManager::class.java).cancel(alarmId)
         }
     }
@@ -150,6 +172,8 @@ class AlarmRingingActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ALARM_ID = "com.example.alarmapp.ALARM_ID"
         const val EXTRA_YOUTUBE_URL = "com.example.alarmapp.YOUTUBE_URL"
+        const val ACTION_OPEN_FROM_NOTIFICATION =
+            "com.example.alarmapp.action.OPEN_FROM_NOTIFICATION"
     }
 }
 
@@ -211,7 +235,7 @@ private fun AlarmRingingScreen(
                     !deviceUnlocked -> "Your alarm sound is on. Unlock your phone to play the video."
                     videoId == null -> "This isn’t a supported YouTube video link."
                     else ->
-                        "Autoplay is requested. YouTube may still require a tap, sign-in, or age/region access."
+                        "Autoplay and looping are requested. YouTube may still require a tap, sign-in, or age/region access."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -245,7 +269,7 @@ private fun AlarmRingingScreen(
 
             if (deviceUnlocked && videoId != null) {
                 Spacer(Modifier.height(24.dp))
-                YouTubeWatchPage(
+                YouTubeVideoPlayer(
                     videoId = videoId,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -255,7 +279,7 @@ private fun AlarmRingingScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "YouTube may still require a tap, sign-in, or age/region access.",
+                    "If embedding is blocked, the watch page opens instead and may not loop.",
                     color = ZalarmInk,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,

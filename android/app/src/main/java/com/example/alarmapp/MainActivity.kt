@@ -297,12 +297,13 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                             )
                             Spacer(Modifier.height(14.dp))
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Column(
+                                Box(
                                     modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "HOUR",
@@ -310,23 +311,11 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    TimeWheelPicker(
-                                        value = selectedHour,
-                                        range = 0..23,
-                                        label = "Hour",
-                                        onValueChange = { selectedHour = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
                                 }
-                                Text(
-                                    ":",
-                                    color = ZalarmInk,
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.Black,
-                                )
-                                Column(
+                                Spacer(Modifier.width(32.dp))
+                                Box(
                                     modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "MINUTE",
@@ -334,14 +323,35 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    TimeWheelPicker(
-                                        value = selectedMinute,
-                                        range = 0..59,
-                                        label = "Minute",
-                                        onValueChange = { selectedMinute = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
                                 }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                TimeWheelPicker(
+                                    value = selectedHour,
+                                    range = 0..23,
+                                    label = "Hour",
+                                    onValueChange = { selectedHour = it },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    ":",
+                                    color = ZalarmInk,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Black,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(32.dp),
+                                )
+                                TimeWheelPicker(
+                                    value = selectedMinute,
+                                    range = 0..59,
+                                    label = "Minute",
+                                    onValueChange = { selectedMinute = it },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -384,7 +394,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "⚠️ Plays inside Zalarm’s YouTube web player. Age, region, sign-in, network, or autoplay restrictions may still require a tap or prevent playback.",
+                                "⚠️ In-app playback loops when YouTube allows embedding. Age, region, sign-in, network, or autoplay restrictions may still require a tap or prevent looping.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )

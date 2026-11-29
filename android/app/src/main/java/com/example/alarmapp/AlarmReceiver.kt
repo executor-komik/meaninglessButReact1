@@ -118,6 +118,19 @@ class AlarmReceiver : BroadcastReceiver() {
             ringIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val openIntent = Intent(context, AlarmRingingActivity::class.java).apply {
+            action = AlarmRingingActivity.ACTION_OPEN_FROM_NOTIFICATION
+            data = Uri.parse("alarm-open://${alarm.id}")
+            putExtra(AlarmRingingActivity.EXTRA_ALARM_ID, alarm.id)
+            putExtra(AlarmRingingActivity.EXTRA_YOUTUBE_URL, alarm.youtubeUrl)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            alarm.id,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -132,7 +145,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     else -> "Your alarm is ringing."
                 },
             )
-            .setContentIntent(ringPendingIntent)
+            .setContentIntent(contentPendingIntent)
             .setFullScreenIntent(ringPendingIntent, true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

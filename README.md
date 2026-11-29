@@ -35,15 +35,16 @@ npm run build
 
 The native Kotlin/Jetpack Compose alarm app is in `android/`. It stores alarms
 locally with Room and schedules them daily. The time selector starts at the
-local time when the app is opened and uses scroll wheels for hours `00`–`23` and
-minutes `00`–`59`. Edit saved alarms, and snooze for 10 minutes or dismiss from
-the ringing screen or notification. The interface uses a restrained
-neo-brutalist palette of ink, paper, and yellow. A YouTube-link alarm loads
-YouTube’s mobile watch page inside Zalarm when the phone is unlocked; if the
-phone is locked when it rings, it sounds until you unlock, then switches to the
-in-app player. Alarms without a link continue sounding until snoozed or
-dismissed. Autoplay is requested, but YouTube or Android may still require a
-tap, sign-in, or age/region access.
+local time when the app is opened and uses cyclic scroll wheels for hours
+`00`–`23` and minutes `00`–`59`. Edit saved alarms, and snooze for 10 minutes
+or dismiss from the ringing screen or notification. The interface uses a restrained
+neo-brutalist palette of ink, paper, and yellow. A YouTube-link alarm uses the
+in-app player when embedding is allowed and requests autoplay and looping
+(including Shorts). If embedding is blocked, it falls back to YouTube’s watch
+page, which may not loop. If the phone is locked when the alarm rings, sound
+plays until unlock, then the app switches to the player. Alarms without a link
+continue sounding until snoozed or dismissed. YouTube or Android may still
+require a tap, sign-in, or age/region access.
 
 The app may ask for Alarms & reminders and notification access. On Android 14+,
 allow full-screen alarm access to show the ringing screen while the app is
