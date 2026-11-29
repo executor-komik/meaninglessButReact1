@@ -15,15 +15,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,14 +53,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,22 +77,50 @@ import com.example.alarmapp.data.AlarmDao
 import com.example.alarmapp.data.AlarmDatabase
 import com.example.alarmapp.data.AlarmEntity
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private var openingHour = 0
+    private var openingMinute = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val openingTime = if (
+            savedInstanceState?.containsKey(STATE_OPENING_HOUR) == true &&
+            savedInstanceState.containsKey(STATE_OPENING_MINUTE)
+        ) {
+            LocalTime.of(
+                savedInstanceState.getInt(STATE_OPENING_HOUR),
+                savedInstanceState.getInt(STATE_OPENING_MINUTE),
+            )
+        } else {
+            LocalTime.now()
+        }
+        openingHour = openingTime.hour
+        openingMinute = openingTime.minute
         styleSystemBars(window)
         setContent {
             AlarmTheme {
-                AlarmScreen()
+                AlarmScreen(openingHour, openingMinute)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(STATE_OPENING_HOUR, openingHour)
+        outState.putInt(STATE_OPENING_MINUTE, openingMinute)
+        super.onSaveInstanceState(outState)
+    }
+
+    companion object {
+        private const val STATE_OPENING_HOUR = "zalarm.opening_hour"
+        private const val STATE_OPENING_MINUTE = "zalarm.opening_minute"
     }
 }
 
 @Composable
-private fun AlarmScreen() {
+private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
     val context = LocalContext.current
     val dao = remember { AlarmDatabase.getInstance(context).alarmDao() }
     val alarms by dao.observeAlarms().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -94,8 +128,8 @@ private fun AlarmScreen() {
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
-    var hourInput by remember { mutableStateOf("07") }
-    var minuteInput by remember { mutableStateOf("00") }
+    var selectedHour by rememberSaveable { mutableIntStateOf(openingHour) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(openingMinute) }
     var youtubeUrl by remember { mutableStateOf("") }
     var editingAlarmId by remember { mutableStateOf<Int?>(null) }
     var pendingSave by remember { mutableStateOf<PendingAlarmSave?>(null) }
@@ -103,8 +137,8 @@ private fun AlarmScreen() {
     var deleteCandidate by remember { mutableStateOf<AlarmEntity?>(null) }
 
     fun resetForm() {
-        hourInput = "07"
-        minuteInput = "00"
+        selectedHour = openingHour
+        selectedMinute = openingMinute
         youtubeUrl = ""
         editingAlarmId = null
     }
@@ -128,7 +162,7 @@ private fun AlarmScreen() {
         scope.launch {
             snackbarHostState.showSnackbar(
                 if (hasAccess) {
-                    "Full-screen alarm access is on ✨"
+                    "Full-screen alarm access is on."
                 } else {
                     "Tap the alarm notification to open your link and controls."
                 },
@@ -145,7 +179,7 @@ private fun AlarmScreen() {
                     try {
                         saveAlarmChange(dao, context, save)
                         resetForm()
-                        snackbarHostState.showSnackbar("Alarm saved. You’re so set ✨")
+                        snackbarHostState.showSnackbar("Alarm saved.")
                         requestFullScreenAlarmAccess(context, fullScreenSettingsLauncher)
                     } catch (error: IllegalStateException) {
                         snackbarHostState.showSnackbar(error.message ?: "Could not save this alarm.")
@@ -207,19 +241,12 @@ private fun AlarmScreen() {
         }
     }
 
-    val hour = hourInput.toIntOrNull()
-    val minute = minuteInput.toIntOrNull()
-    val validTime = hour != null && hour in 0..23 && minute != null && minute in 0..59
     val validLink = isYouTubeLink(youtubeUrl)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF171422), Color(0xFF21162E), Color(0xFF11101B)),
-                ),
-            ),
+            .background(ZalarmPaper),
     ) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -240,7 +267,7 @@ private fun AlarmScreen() {
                 item {
                     Column {
                         Text(
-                            "WAKE UP,\nBESTIE ✨",
+                            "TIME TO\nGET UP.",
                             color = MaterialTheme.colorScheme.onBackground,
                             fontSize = 36.sp,
                             lineHeight = 40.sp,
@@ -248,7 +275,7 @@ private fun AlarmScreen() {
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Your main-character morning starts here.",
+                            "Set a daily alarm. Keep it simple.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyLarge,
                         )
@@ -256,20 +283,15 @@ private fun AlarmScreen() {
                 }
 
                 item {
-                    Card(
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                    ) {
+                    BrutalistCard(containerColor = ZalarmYellow) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(20.dp),
                         ) {
                             Text(
-                                "SET YOUR VIBE",
-                                color = MaterialTheme.colorScheme.primary,
+                                "SET ALARM",
+                                color = ZalarmInk,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Black,
                             )
@@ -278,39 +300,55 @@ private fun AlarmScreen() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                TimeField(
-                                    value = hourInput,
-                                    label = "HH",
-                                    onValueChange = { hourInput = it.filter(Char::isDigit).take(2) },
+                                Column(
                                     modifier = Modifier.weight(1f),
-                                )
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        "HOUR",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    TimeWheelPicker(
+                                        value = selectedHour,
+                                        range = 0..23,
+                                        label = "Hour",
+                                        onValueChange = { selectedHour = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                                 Text(
                                     ":",
-                                    color = MaterialTheme.colorScheme.tertiary,
+                                    color = ZalarmInk,
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.Black,
                                 )
-                                TimeField(
-                                    value = minuteInput,
-                                    label = "MM",
-                                    onValueChange = { minuteInput = it.filter(Char::isDigit).take(2) },
+                                Column(
                                     modifier = Modifier.weight(1f),
-                                )
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        "MINUTE",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    TimeWheelPicker(
+                                        value = selectedMinute,
+                                        range = 0..59,
+                                        label = "Minute",
+                                        onValueChange = { selectedMinute = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Any minute, your schedule your rules.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "Scroll or tap a value · any minute, any hour.",
+                                color = ZalarmInk,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            if (!validTime) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    "Use an hour from 00–23 and a minute from 00–59.",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
                             Spacer(Modifier.height(16.dp))
                             OutlinedTextField(
                                 value = youtubeUrl,
@@ -323,9 +361,17 @@ private fun AlarmScreen() {
                                     imeAction = ImeAction.Done,
                                 ),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                    focusedBorderColor = ZalarmInk,
+                                    unfocusedBorderColor = ZalarmInk,
+                                    focusedLabelColor = ZalarmInk,
+                                    unfocusedLabelColor = ZalarmInk,
+                                    focusedTextColor = ZalarmInk,
+                                    unfocusedTextColor = ZalarmInk,
+                                    cursorColor = ZalarmInk,
+                                    focusedContainerColor = ZalarmPaper,
+                                    unfocusedContainerColor = ZalarmPaper,
                                 ),
+                                shape = RoundedCornerShape(4.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (!validLink) {
@@ -345,13 +391,7 @@ private fun AlarmScreen() {
                             Spacer(Modifier.height(16.dp))
                             Button(
                                 onClick = {
-                                    if (!validTime) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                "Enter an hour from 00–23 and a minute from 00–59.",
-                                            )
-                                        }
-                                    } else if (!validLink) {
+                                    if (!validLink) {
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
                                                 "That link doesn’t look like YouTube yet.",
@@ -360,8 +400,8 @@ private fun AlarmScreen() {
                                     } else {
                                         val save = PendingAlarmSave(
                                             alarmId = editingAlarmId,
-                                            hour = hour!!,
-                                            minute = minute!!,
+                                            hour = selectedHour,
+                                            minute = selectedMinute,
                                             youtubeUrl = youtubeUrl.trim(),
                                         )
                                         if (AlarmScheduler.canScheduleExactAlarms(context)) {
@@ -371,9 +411,9 @@ private fun AlarmScreen() {
                                                     resetForm()
                                                     snackbarHostState.showSnackbar(
                                                         if (save.alarmId == null) {
-                                                            "Alarm saved. You’re so set ✨"
+                                                            "Alarm saved."
                                                         } else {
-                                                            "Alarm updated. It’s giving punctual ✨"
+                                                            "Alarm updated."
                                                         },
                                                     )
                                                     requestFullScreenAlarmAccess(
@@ -396,24 +436,28 @@ private fun AlarmScreen() {
                                         }
                                     }
                                 },
-                                enabled = validTime && validLink,
-                                shape = RoundedCornerShape(20.dp),
+                                enabled = validLink,
+                                shape = RoundedCornerShape(4.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = ZalarmYellow,
+                                    contentColor = ZalarmInk,
+                                    disabledContainerColor = ZalarmYellow,
+                                    disabledContentColor = ZalarmInk.copy(alpha = 0.45f),
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp),
+                                    .height(56.dp)
+                                    .border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
                             ) {
                                 Text(
-                                    if (editingAlarmId == null) "SAVE THIS VIBE ✨" else "UPDATE ALARM ✨",
+                                    if (editingAlarmId == null) "SAVE ALARM" else "UPDATE ALARM",
                                     fontWeight = FontWeight.Black,
                                 )
                             }
                             if (editingAlarmId != null) {
                                 TextButton(
                                     onClick = { resetForm() },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
                                     Text("Never mind · cancel edit")
@@ -436,8 +480,8 @@ private fun AlarmScreen() {
                             fontWeight = FontWeight.Black,
                         )
                         Text(
-                            "${alarms.count { it.isEnabled }} ON",
-                            color = MaterialTheme.colorScheme.primary,
+                            "${alarms.count { it.isEnabled }} ACTIVE",
+                            color = ZalarmInk,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -446,14 +490,9 @@ private fun AlarmScreen() {
 
                 if (alarms.isEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                            shape = RoundedCornerShape(24.dp),
-                        ) {
+                        BrutalistCard(containerColor = ZalarmYellow) {
                             Text(
-                                "No alarms yet. Your sleep schedule is currently winning 💤",
+                                "No alarms yet. Add one above to get started.",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
@@ -501,8 +540,8 @@ private fun AlarmScreen() {
                                 }
                             },
                             onEdit = {
-                                hourInput = String.format(Locale.getDefault(), "%02d", alarm.hour)
-                                minuteInput = String.format(Locale.getDefault(), "%02d", alarm.minute)
+                                selectedHour = alarm.hour
+                                selectedMinute = alarm.minute
                                 youtubeUrl = alarm.youtubeUrl
                                 editingAlarmId = alarm.id
                                 scope.launch { listState.animateScrollToItem(0) }
@@ -514,7 +553,7 @@ private fun AlarmScreen() {
 
                 item {
                     Text(
-                        "Link alarms load YouTube inside Zalarm when unlocked. YouTube may still require a tap. No link? Expect sound + vibration. ⏰",
+                        "Video alarms open in Zalarm after unlock. YouTube may still require a tap. No link? Sound and vibration.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
@@ -530,10 +569,13 @@ private fun AlarmScreen() {
     deleteCandidate?.let { alarm ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
+            shape = RoundedCornerShape(4.dp),
+            containerColor = ZalarmPaper,
             title = { Text("Delete this alarm?") },
             text = { Text("This alarm and its schedule will be removed.") },
             confirmButton = {
                 TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
                     onClick = {
                         scope.launch {
                             AlarmScheduler.cancel(context, alarm)
@@ -547,41 +589,15 @@ private fun AlarmScreen() {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) {
+                TextButton(
+                    onClick = { deleteCandidate = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                ) {
                     Text("Keep it")
                 }
             },
         )
     }
-}
-
-@Composable
-private fun TimeField(
-    value: String,
-    label: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number,
-            imeAction = ImeAction.Next,
-        ),
-        textStyle = MaterialTheme.typography.headlineMedium.copy(
-            textAlign = TextAlign.Center,
-            fontWeight = FontWeight.Bold,
-        ),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            focusedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -591,12 +607,7 @@ private fun AlarmCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-    ) {
+    BrutalistCard(containerColor = ZalarmPaper) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -617,15 +628,19 @@ private fun AlarmCard(
                     checked = alarm.isEnabled,
                     onCheckedChange = onEnabledChange,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedThumbColor = ZalarmInk,
+                        checkedTrackColor = ZalarmYellow,
+                        checkedBorderColor = ZalarmInk,
+                        uncheckedThumbColor = ZalarmPaper,
+                        uncheckedTrackColor = ZalarmPaper,
+                        uncheckedBorderColor = ZalarmInk,
                     ),
                 )
             }
             Text(
-                if (alarm.youtubeUrl.isNotBlank()) "VIDEO ALARM · in-app player 🎧"
-                else "SOUND ALARM · sound + vibration 🔊",
-                color = MaterialTheme.colorScheme.tertiary,
+                if (alarm.youtubeUrl.isNotBlank()) "VIDEO ALARM · IN-APP PLAYER"
+                else "SOUND ALARM · SOUND + VIBRATION",
+                color = ZalarmInk,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -644,14 +659,48 @@ private fun AlarmCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onEdit) {
-                    Text("✏️ Edit")
+                TextButton(
+                    onClick = onEdit,
+                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                ) {
+                    Text("EDIT", color = ZalarmInk, fontWeight = FontWeight.Bold)
                 }
-                TextButton(onClick = onDelete) {
-                    Text("🗑 Delete", color = MaterialTheme.colorScheme.error)
+                TextButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                ) {
+                    Text("DELETE", color = ZalarmInk, fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BrutalistCard(
+    containerColor: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(4.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 4.dp, bottom = 4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .offset(x = 4.dp, y = 4.dp)
+                .background(ZalarmInk, shape),
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            colors = CardDefaults.cardColors(containerColor = containerColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = BorderStroke(2.dp, ZalarmInk),
+            content = content,
+        )
     }
 }
 
@@ -724,10 +773,10 @@ private fun requestFullScreenAlarmAccess(
 
 @Suppress("DEPRECATION")
 private fun styleSystemBars(window: Window) {
-    window.statusBarColor = android.graphics.Color.rgb(23, 20, 34)
-    window.navigationBarColor = android.graphics.Color.rgb(17, 16, 27)
+    window.statusBarColor = ZalarmPaper.toArgb()
+    window.navigationBarColor = ZalarmPaper.toArgb()
     WindowInsetsControllerCompat(window, window.decorView).apply {
-        isAppearanceLightStatusBars = false
-        isAppearanceLightNavigationBars = false
+        isAppearanceLightStatusBars = true
+        isAppearanceLightNavigationBars = true
     }
 }

@@ -1,6 +1,7 @@
 package com.example.alarmapp
 
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,13 +37,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.time.LocalTime
 import java.util.Locale
 
@@ -54,7 +56,7 @@ class AlarmRingingActivity : ComponentActivity() {
     private val userPresentReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_USER_PRESENT) {
-                deviceUnlocked = true
+                updateDeviceLockState()
             }
         }
     }
@@ -76,6 +78,7 @@ class AlarmRingingActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        styleSystemBars()
 
         setContent {
             AlarmTheme {
@@ -118,7 +121,11 @@ class AlarmRingingActivity : ComponentActivity() {
     }
 
     private fun updateDeviceLockState() {
-        deviceUnlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val isUnlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        deviceUnlocked = isUnlocked
+        if (isUnlocked && alarmId != 0 && YouTubeVideoUrl.extractVideoId(youtubeUrl) != null) {
+            getSystemService(NotificationManager::class.java).cancel(alarmId)
+        }
     }
 
     private fun performAction(alarmId: Int, action: String) {
@@ -128,6 +135,16 @@ class AlarmRingingActivity : ComponentActivity() {
                 .putExtra(EXTRA_ALARM_ID, alarmId),
         )
         finish()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun styleSystemBars() {
+        window.statusBarColor = ZalarmPaper.toArgb()
+        window.navigationBarColor = ZalarmPaper.toArgb()
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
     }
 
     companion object {
@@ -153,11 +170,7 @@ private fun AlarmRingingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF171226), Color(0xFF39254F), Color(0xFF171226)),
-                ),
-            )
+            .background(ZalarmPaper)
             .safeDrawingPadding()
             .padding(28.dp),
         contentAlignment = Alignment.Center,
@@ -170,19 +183,26 @@ private fun AlarmRingingScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                if (youtubeUrl.isBlank()) "RISE & SHINE ✨" else "YOUR VIDEO IS LOADING 📺",
-                color = MaterialTheme.colorScheme.primary,
+                if (youtubeUrl.isBlank()) "ZALARM" else "VIDEO ALARM",
+                color = ZalarmInk,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
             )
             Spacer(Modifier.height(20.dp))
             val now = LocalTime.now()
-            Text(
-                String.format(Locale.getDefault(), "%02d:%02d", now.hour, now.minute),
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 76.sp,
-                fontWeight = FontWeight.Black,
-            )
+            Box(
+                modifier = Modifier
+                    .background(ZalarmYellow, RoundedCornerShape(4.dp))
+                    .border(3.dp, ZalarmInk, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    String.format(Locale.getDefault(), "%02d:%02d", now.hour, now.minute),
+                    color = ZalarmInk,
+                    fontSize = 76.sp,
+                    fontWeight = FontWeight.Black,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 when {
@@ -201,24 +221,26 @@ private fun AlarmRingingScreen(
 
             Button(
                 onClick = onSnooze,
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(4.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = ZalarmYellow,
+                    contentColor = ZalarmInk,
                 ),
+                modifier = Modifier.border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
             ) {
-                Text("SNOOZE · 10 MIN")
+                Text("SNOOZE 10 MIN", fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(4.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = ZalarmPaper,
+                    contentColor = ZalarmInk,
                 ),
+                modifier = Modifier.border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
             ) {
-                Text("I’M UP · DISMISS")
+                Text("DISMISS", fontWeight = FontWeight.Bold)
             }
 
             if (deviceUnlocked && videoId != null) {
@@ -233,16 +255,19 @@ private fun AlarmRingingScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "⚠️ YouTube may still require a tap, sign-in, or age/region access for some videos.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "YouTube may still require a tap, sign-in, or age/region access.",
+                    color = ZalarmInk,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (playerLoadFailed) {
-                    TextButton(onClick = {
-                        playerLoadFailed = false
-                        playerReloadToken++
-                    }) {
+                    TextButton(
+                        onClick = {
+                            playerLoadFailed = false
+                            playerReloadToken++
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                    ) {
                         Text("RETRY VIDEO")
                     }
                 }

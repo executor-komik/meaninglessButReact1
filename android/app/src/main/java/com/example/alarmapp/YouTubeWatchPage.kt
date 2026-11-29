@@ -1,6 +1,5 @@
 package com.example.alarmapp
 
-import android.graphics.Color
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -12,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
@@ -27,7 +27,7 @@ fun YouTubeWatchPage(
     val currentOnLoadError = rememberUpdatedState(onLoadError)
     val webView = remember(context) {
         WebView(context).apply {
-            setBackgroundColor(Color.rgb(17, 16, 27))
+            setBackgroundColor(ZalarmInk.toArgb())
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER

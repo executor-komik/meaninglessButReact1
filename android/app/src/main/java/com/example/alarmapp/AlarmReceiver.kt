@@ -112,13 +112,6 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AlarmRingingActivity.EXTRA_YOUTUBE_URL, alarm.youtubeUrl)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        if (appIsVisible) {
-            try {
-                context.startActivity(ringIntent)
-            } catch (error: SecurityException) {
-                Log.w(TAG, "Activity launch was deferred to the alarm notification.", error)
-            }
-        }
         val ringPendingIntent = PendingIntent.getActivity(
             context,
             alarm.id,
@@ -129,7 +122,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(
-                if (hasYouTubeLink && !deviceLocked) "Your video is ready 📺" else "Rise & shine ✨",
+                if (hasYouTubeLink && !deviceLocked) "Video alarm" else "Zalarm alarm",
             )
             .setContentText(
                 when {
@@ -156,7 +149,19 @@ class AlarmReceiver : BroadcastReceiver() {
                 actionPendingIntent(context, alarm.id, AlarmActionReceiver.ACTION_DISMISS, "dismiss"),
             )
             .build()
-        notificationManager.notify(alarm.id, notification)
+        try {
+            notificationManager.notify(alarm.id, notification)
+        } catch (error: SecurityException) {
+            if (!appIsVisible) throw error
+            Log.e(TAG, "Notification permission is missing while the app is visible.", error)
+        }
+        if (appIsVisible) {
+            try {
+                context.startActivity(ringIntent)
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Activity launch was deferred to the alarm notification.", error)
+            }
+        }
     }
 
     private fun actionPendingIntent(
