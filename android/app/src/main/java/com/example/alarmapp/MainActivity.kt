@@ -331,11 +331,17 @@ private fun AlarmScreen() {
                             if (!validLink) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Drop a valid youtube.com or youtu.be link.",
+                                    "Use a standard YouTube video link, like youtube.com/watch?v=...",
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "⚠️ Plays inside Zalarm’s YouTube web player. Age, region, sign-in, network, or autoplay restrictions may still require a tap or prevent playback.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Spacer(Modifier.height(16.dp))
                             Button(
                                 onClick = {
@@ -508,7 +514,7 @@ private fun AlarmScreen() {
 
                 item {
                     Text(
-                        "A link alarm opens quietly. No link? Expect sound + vibration. ⏰",
+                        "Link alarms load YouTube inside Zalarm when unlocked. YouTube may still require a tap. No link? Expect sound + vibration. ⏰",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
@@ -617,7 +623,7 @@ private fun AlarmCard(
                 )
             }
             Text(
-                if (alarm.youtubeUrl.isNotBlank()) "LINK ALARM · opens quietly 🎧"
+                if (alarm.youtubeUrl.isNotBlank()) "VIDEO ALARM · in-app player 🎧"
                 else "SOUND ALARM · sound + vibration 🔊",
                 color = MaterialTheme.colorScheme.tertiary,
                 style = MaterialTheme.typography.bodyMedium,
@@ -689,19 +695,7 @@ private suspend fun saveAlarmChange(
 
 private fun isYouTubeLink(rawUrl: String): Boolean {
     if (rawUrl.isBlank()) return true
-    val value = rawUrl.trim()
-    val normalized = if (
-        value.startsWith("http://", ignoreCase = true) ||
-        value.startsWith("https://", ignoreCase = true)
-    ) {
-        value
-    } else {
-        "https://$value"
-    }
-    val uri = Uri.parse(normalized)
-    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
-    return uri.scheme?.lowercase(Locale.ROOT) in setOf("http", "https") &&
-        host in setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com")
+    return YouTubeVideoUrl.extractVideoId(rawUrl) != null
 }
 
 private fun requestFullScreenAlarmAccess(

@@ -3,6 +3,7 @@ package com.example.alarmapp
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -28,6 +29,7 @@ class AlarmReceiver : BroadcastReceiver() {
             Log.e(TAG, "Received alarm broadcast without a valid alarm id.")
             return
         }
+        val deviceLocked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val appIsVisible = ProcessLifecycleOwner.get()
             .lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
@@ -48,7 +50,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
 
                     try {
-                        showAlarmNotification(context, alarm, appIsVisible)
+                        showAlarmNotification(context, alarm, appIsVisible, deviceLocked)
                     } catch (error: SecurityException) {
                         Log.e(TAG, "Notification permission is missing for alarm $alarmId.", error)
                     }
@@ -63,29 +65,31 @@ class AlarmReceiver : BroadcastReceiver() {
         context: Context,
         alarm: AlarmEntity,
         appIsVisible: Boolean,
+        deviceLocked: Boolean,
     ) {
-        val hasYouTubeLink = alarm.youtubeUrl.isNotBlank()
-        val channelId = if (hasYouTubeLink) LINK_CHANNEL_ID else SOUND_CHANNEL_ID
+        val hasYouTubeLink = YouTubeVideoUrl.extractVideoId(alarm.youtubeUrl) != null
+        val playAlarmSound = !hasYouTubeLink || deviceLocked
+        val channelId = if (playAlarmSound) SOUND_CHANNEL_ID else LINK_CHANNEL_ID
         val notificationManager = context.getSystemService(NotificationManager::class.java)
-        val sound = if (hasYouTubeLink) {
-            null
-        } else {
+        val sound = if (playAlarmSound) {
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        } else {
+            null
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                if (hasYouTubeLink) "Link alarms" else "Sound alarms",
+                if (playAlarmSound) "Sound alarms" else "Link alarms",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = if (hasYouTubeLink) {
-                    "Opens your saved link when an alarm goes off"
-                } else {
+                description = if (playAlarmSound) {
                     "Sound and vibration for alarms without a link"
+                } else {
+                    "Opens your saved link quietly when an alarm goes off"
                 }
-                enableVibration(!hasYouTubeLink)
-                if (!hasYouTubeLink) {
+                enableVibration(playAlarmSound)
+                if (playAlarmSound) {
                     vibrationPattern = longArrayOf(0, 500, 300, 500)
                     setSound(
                         sound,
@@ -124,10 +128,16 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(if (hasYouTubeLink) "Your link is live 🎧" else "Rise & shine ✨")
+            .setContentTitle(
+                if (hasYouTubeLink && !deviceLocked) "Your video is ready 📺" else "Rise & shine ✨",
+            )
             .setContentText(
-                if (hasYouTubeLink) "Tap to open your saved YouTube link."
-                else "Your alarm is ringing.",
+                when {
+                    hasYouTubeLink && deviceLocked ->
+                        "Alarm sound is on. Unlock to play your video in Zalarm."
+                    hasYouTubeLink -> "Tap to watch your video in Zalarm."
+                    else -> "Your alarm is ringing."
+                },
             )
             .setContentIntent(ringPendingIntent)
             .setFullScreenIntent(ringPendingIntent, true)

@@ -1,6 +1,10 @@
 package com.example.alarmapp
 
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -12,16 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,17 +37,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import java.time.LocalTime
 import java.util.Locale
 
 class AlarmRingingActivity : ComponentActivity() {
+    private var deviceUnlocked by mutableStateOf(false)
+    private var alarmId: Int = 0
+    private var youtubeUrl: String = ""
+    private var userPresentReceiverRegistered = false
+
+    private val userPresentReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) {
+                deviceUnlocked = true
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        alarmId = intent.getIntExtra(EXTRA_ALARM_ID, 0)
+        youtubeUrl = intent.getStringExtra(EXTRA_YOUTUBE_URL).orEmpty()
+        updateDeviceLockState()
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -53,18 +77,48 @@ class AlarmRingingActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val alarmId = intent.getIntExtra(EXTRA_ALARM_ID, 0)
-        val youtubeUrl = intent.getStringExtra(EXTRA_YOUTUBE_URL).orEmpty()
         setContent {
             AlarmTheme {
                 AlarmRingingScreen(
                     alarmId = alarmId,
                     youtubeUrl = youtubeUrl,
+                    deviceUnlocked = deviceUnlocked,
                     onSnooze = { performAction(alarmId, AlarmActionReceiver.ACTION_SNOOZE) },
                     onDismiss = { performAction(alarmId, AlarmActionReceiver.ACTION_DISMISS) },
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!userPresentReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                userPresentReceiver,
+                IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            userPresentReceiverRegistered = true
+        }
+        updateDeviceLockState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateDeviceLockState()
+    }
+
+    override fun onStop() {
+        if (userPresentReceiverRegistered) {
+            unregisterReceiver(userPresentReceiver)
+            userPresentReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun updateDeviceLockState() {
+        deviceUnlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked
     }
 
     private fun performAction(alarmId: Int, action: String) {
@@ -86,16 +140,14 @@ class AlarmRingingActivity : ComponentActivity() {
 private fun AlarmRingingScreen(
     alarmId: Int,
     youtubeUrl: String,
+    deviceUnlocked: Boolean,
     onSnooze: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    var launchFailed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(alarmId, youtubeUrl) {
-        if (youtubeUrl.isNotBlank()) {
-            launchFailed = !YouTubeLinkLauncher.open(context, youtubeUrl)
-        }
+    var playerLoadFailed by remember(alarmId, youtubeUrl) { mutableStateOf(false) }
+    var playerReloadToken by remember(alarmId, youtubeUrl) { mutableStateOf(0) }
+    val videoId = remember(youtubeUrl) {
+        YouTubeVideoUrl.extractVideoId(youtubeUrl)
     }
 
     Box(
@@ -111,11 +163,14 @@ private fun AlarmRingingScreen(
         contentAlignment = Alignment.Center,
     ) {
         Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                if (youtubeUrl.isBlank()) "RISE & SHINE ✨" else "YOUR LINK IS LIVE 🎧",
+                if (youtubeUrl.isBlank()) "RISE & SHINE ✨" else "YOUR VIDEO IS LOADING 📺",
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
@@ -130,34 +185,19 @@ private fun AlarmRingingScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                if (launchFailed) {
-                    "Couldn’t open that link. Try again or snooze."
-                } else if (youtubeUrl.isNotBlank()) {
-                    "YouTube should be open. Come back here to snooze or dismiss."
-                } else {
-                    "A new day is waiting for you."
+                when {
+                    playerLoadFailed -> "The player couldn’t load. Check your connection and try again."
+                    youtubeUrl.isBlank() -> "A new day is waiting for you."
+                    !deviceUnlocked -> "Your alarm sound is on. Unlock your phone to play the video."
+                    videoId == null -> "This isn’t a supported YouTube video link."
+                    else ->
+                        "Autoplay is requested. YouTube may still require a tap, sign-in, or age/region access."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(36.dp))
-
-            if (youtubeUrl.isNotBlank()) {
-                Button(
-                    onClick = {
-                        launchFailed = !YouTubeLinkLauncher.open(context, youtubeUrl)
-                    },
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ),
-                ) {
-                    Text("OPEN THE LINK AGAIN")
-                }
-                Spacer(Modifier.height(12.dp))
-            }
 
             Button(
                 onClick = onSnooze,
@@ -179,6 +219,33 @@ private fun AlarmRingingScreen(
                 ),
             ) {
                 Text("I’M UP · DISMISS")
+            }
+
+            if (deviceUnlocked && videoId != null) {
+                Spacer(Modifier.height(24.dp))
+                YouTubeWatchPage(
+                    videoId = videoId,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    reloadToken = playerReloadToken,
+                    onLoadError = { playerLoadFailed = true },
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "⚠️ YouTube may still require a tap, sign-in, or age/region access for some videos.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (playerLoadFailed) {
+                    TextButton(onClick = {
+                        playerLoadFailed = false
+                        playerReloadToken++
+                    }) {
+                        Text("RETRY VIDEO")
+                    }
+                }
             }
         }
     }
