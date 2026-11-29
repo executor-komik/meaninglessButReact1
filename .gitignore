@@ -25,3 +25,9 @@ backend/.outputs/
 *.njsproj
 *.sln
 *.sw?
+
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/local.properties
+*.iml

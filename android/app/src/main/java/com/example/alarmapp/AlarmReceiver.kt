@@ -1,0 +1,177 @@
+package com.example.alarmapp
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.example.alarmapp.data.AlarmDatabase
+import com.example.alarmapp.data.AlarmEntity
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val alarmId = AlarmScheduler.alarmIdFromIntent(intent)
+        if (alarmId == 0) {
+            Log.e(TAG, "Received alarm broadcast without a valid alarm id.")
+            return
+        }
+        val appIsVisible = ProcessLifecycleOwner.get()
+            .lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+        val pendingResult = goAsync()
+        val exceptionHandler = CoroutineExceptionHandler { _, error ->
+            Log.e(TAG, "Failed while handling alarm $alarmId.", error)
+        }
+        CoroutineScope(Dispatchers.IO + exceptionHandler).launch {
+            try {
+                val alarm = AlarmDatabase.getInstance(context).alarmDao().getAlarmById(alarmId)
+                if (alarm != null && alarm.isEnabled) {
+                    try {
+                        AlarmScheduler.schedule(context, alarm)
+                    } catch (error: IllegalStateException) {
+                        Log.e(TAG, "Could not schedule the next occurrence of alarm $alarmId.", error)
+                    } catch (error: SecurityException) {
+                        Log.e(TAG, "Exact alarm access was revoked for alarm $alarmId.", error)
+                    }
+
+                    try {
+                        showAlarmNotification(context, alarm, appIsVisible)
+                    } catch (error: SecurityException) {
+                        Log.e(TAG, "Notification permission is missing for alarm $alarmId.", error)
+                    }
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private fun showAlarmNotification(
+        context: Context,
+        alarm: AlarmEntity,
+        appIsVisible: Boolean,
+    ) {
+        val hasYouTubeLink = alarm.youtubeUrl.isNotBlank()
+        val channelId = if (hasYouTubeLink) LINK_CHANNEL_ID else SOUND_CHANNEL_ID
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val sound = if (hasYouTubeLink) {
+            null
+        } else {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                if (hasYouTubeLink) "Link alarms" else "Sound alarms",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = if (hasYouTubeLink) {
+                    "Opens your saved link when an alarm goes off"
+                } else {
+                    "Sound and vibration for alarms without a link"
+                }
+                enableVibration(!hasYouTubeLink)
+                if (!hasYouTubeLink) {
+                    vibrationPattern = longArrayOf(0, 500, 300, 500)
+                    setSound(
+                        sound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                } else {
+                    setSound(null, null)
+                }
+            }
+            notificationManager.createNotificationChannel(channel)
+        }
+
+        val ringIntent = Intent(context, AlarmRingingActivity::class.java).apply {
+            action = ACTION_SHOW_RINGING
+            data = Uri.parse("alarm-ring://${alarm.id}")
+            putExtra(AlarmRingingActivity.EXTRA_ALARM_ID, alarm.id)
+            putExtra(AlarmRingingActivity.EXTRA_YOUTUBE_URL, alarm.youtubeUrl)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        if (appIsVisible) {
+            try {
+                context.startActivity(ringIntent)
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Activity launch was deferred to the alarm notification.", error)
+            }
+        }
+        val ringPendingIntent = PendingIntent.getActivity(
+            context,
+            alarm.id,
+            ringIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(if (hasYouTubeLink) "Your link is live 🎧" else "Rise & shine ✨")
+            .setContentText(
+                if (hasYouTubeLink) "Tap to open your saved YouTube link."
+                else "Your alarm is ringing.",
+            )
+            .setContentIntent(ringPendingIntent)
+            .setFullScreenIntent(ringPendingIntent, true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOngoing(true)
+            .addAction(
+                android.R.drawable.ic_lock_idle_alarm,
+                "Snooze 10 min",
+                actionPendingIntent(context, alarm.id, AlarmActionReceiver.ACTION_SNOOZE, "snooze"),
+            )
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Dismiss",
+                actionPendingIntent(context, alarm.id, AlarmActionReceiver.ACTION_DISMISS, "dismiss"),
+            )
+            .build()
+        notificationManager.notify(alarm.id, notification)
+    }
+
+    private fun actionPendingIntent(
+        context: Context,
+        alarmId: Int,
+        action: String,
+        actionName: String,
+    ): PendingIntent {
+        val intent = Intent(context, AlarmActionReceiver::class.java).apply {
+            this.action = action
+            data = Uri.parse("alarm-action://$alarmId/$actionName")
+            putExtra(AlarmRingingActivity.EXTRA_ALARM_ID, alarmId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            alarmId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    companion object {
+        private const val TAG = "AlarmReceiver"
+        private const val ACTION_SHOW_RINGING = "com.example.alarmapp.action.SHOW_RINGING"
+        private const val LINK_CHANNEL_ID = "link_alarms"
+        private const val SOUND_CHANNEL_ID = "sound_alarms"
+    }
+}

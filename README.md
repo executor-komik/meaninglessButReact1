@@ -31,6 +31,34 @@ npm run lint
 npm run build
 ```
 
+## Android alarm app
+
+The native Kotlin/Jetpack Compose alarm app is in `android/`. It stores alarms
+locally with Room and schedules them daily. Enter any minute from `00` to `59`,
+edit saved alarms, and snooze for 10 minutes or dismiss from the ringing screen
+or notification. Alarms with a YouTube link use a silent full-screen alarm
+notification to open the YouTube app (or a browser); alarms without one use a
+sound-and-vibration notification.
+
+The app may ask for Alarms & reminders and notification access. On Android 14+,
+allow full-screen alarm access for automatic link opening while the app is
+closed; Android may otherwise show a notification that you can tap to open the
+link and alarm controls. Enabled alarms are restored after reboot and when the
+device time zone changes. Force-stopping the app is different: Android disables
+its alarms until the app is opened again.
+
+With JDK 17 and Android SDK Platform 35 installed, build the debug APK from the
+repository root:
+
+```powershell
+.\android\gradlew.bat assembleDebug
+```
+
+The APK is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`. The
+**Build Android APK** GitHub Actions workflow builds it and uploads it as an
+artifact.
+
 ## GitHub Pages deployment
 
 This repository is configured to deploy automatically from the `meaninglessReact1` branch using GitHub Actions.
