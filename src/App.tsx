@@ -199,6 +199,7 @@ function App() {
   const navigateStitch = () => navigateTo('/ideas/stitch')
   const navigateNegative = () => navigateTo('/ideas/negative')
   const navigateTrial = () => navigateTo('/ideas/trial')
+  const navigateZalarm = () => navigateTo('/zalarm')
   const matchesIdeaSearch = (terms: string) =>
     terms.toLocaleLowerCase().includes(ideaSearch.trim().toLocaleLowerCase())
   const visibleIdeas = [
@@ -214,10 +215,12 @@ function App() {
     'trial short video subs gen captions subtitles speech',
     'transcribe microphone voice speech to text',
     'ask outside chatgpt prompt',
+    'zalarm android alarm clock wake up',
   ].filter(matchesIdeaSearch).length
 
   const route = path.startsWith('/ideas/') ? path.slice('/ideas'.length) : path
 
+  if (route === '/zalarm') return <ZalarmDownloadPage onBack={navigateIdeas} />
   if (route === '/dailyChallenge') return <DailyChallenge onBack={navigateIdeas} />
   if (route === '/noice') return <Noice onBack={navigateIdeas} />
   if (route === '/calculator') return <CalculatorPage onBack={navigateIdeas} />
@@ -240,7 +243,7 @@ function App() {
       <main className="dashboard">
         <button className="page__backButton" type="button" onClick={navigateHome}>← Portfolio</button>
         <header className="dashboard__intro">
-          <p className="dashboard__eyebrow">Personal playground · 12 experiments</p>
+          <p className="dashboard__eyebrow">Personal playground · 13 experiments</p>
           <h1>Choose your next move.</h1>
           <p className="dashboard__subtitle">A collection of handy tools, creative experiments, and small things I&apos;m learning.</p>
         </header>
@@ -338,6 +341,14 @@ function App() {
             >
               <span className="ideaButton__icon" aria-hidden="true">↗</span>
               <span>Ask Outside</span>
+            </button>
+          </div>
+          <div className="actionBoard__item actionBoard__item--zalarm" hidden={!matchesIdeaSearch('zalarm android alarm clock wake up')}>
+            <span className="actionBoard__index">13</span>
+            <button className="ideaButton ideaButton--zalarm" type="button" onClick={navigateZalarm}>
+              <span className="ideaButton__icon" aria-hidden="true">◷</span>
+              <span>Zalarm</span>
+              <span className="ideaButton__arrow" aria-hidden="true">↗</span>
             </button>
           </div>
         </section>
@@ -457,6 +468,38 @@ function App() {
   )
 
   return <PortfolioPage onOpenIdeas={navigateIdeas} />
+}
+
+function ZalarmDownloadPage({ onBack }: { onBack: () => void }) {
+  return (
+    <main className="page page--zalarm">
+      <button className="page__backButton" type="button" onClick={onBack}>← Ideas</button>
+      <div className="page__heading">
+        <p className="page__eyebrow">Android alarm app</p>
+        <h1>Wake up your way.</h1>
+        <p className="page__subtitle">
+          Meet Zalarm: set daily alarms, snooze when you need a few more minutes,
+          and add a YouTube link for your morning.
+        </p>
+      </div>
+      <section className="zalarmDownloadCard" aria-labelledby="zalarm-download-title">
+        <div className="zalarmDownloadCard__icon" aria-hidden="true">◷</div>
+        <p className="page__eyebrow">Zalarm for Android</p>
+        <h2 id="zalarm-download-title">Your alarm, your rules.</h2>
+        <p>Download the Android APK and install it on your device.</p>
+        <a
+          className="zalarmDownloadButton"
+          href={`${basePath}/zalarm/Zalarm-debug.apk`}
+          download="Zalarm-debug.apk"
+        >
+          Download APK <span aria-hidden="true">↓</span>
+        </a>
+        <p className="zalarmDownloadCard__note">
+          Debug build · Android 8.0 or later · You may need to allow installs from this browser.
+        </p>
+      </section>
+    </main>
+  )
 }
 
 function PortfolioPage({ onOpenIdeas }: { onOpenIdeas: () => void }) {

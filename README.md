@@ -33,7 +33,7 @@ npm run build
 
 ## GitHub Pages deployment
 
-This repository is configured to deploy automatically from the `meaninglessReact1` branch using GitHub Actions.
+This repository is configured to deploy automatically from the `meaninglessButReactUsage1` branch using GitHub Actions.
 
 1. Push the workflow and application changes to GitHub.
 2. Open the repository on GitHub.
@@ -49,6 +49,8 @@ The root URL is the portfolio. The **Ideas** button at the bottom opens `/ideas`
 individual tools use routes such as `/ideas/calculator` and `/ideas/needHelp`.
 GitHub Pages is configured with an SPA fallback so direct links and refreshes on
 these nested routes load the app.
+
+The **Zalarm** idea opens `/zalarm`, where the Android debug APK can be downloaded.
 
 ## Capital gains calculator
 
