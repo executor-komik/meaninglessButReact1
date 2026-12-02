@@ -15,7 +15,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -246,7 +245,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZalarmPaper),
+            .background(GenzLavender),
     ) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -267,7 +266,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                 item {
                     Column {
                         Text(
-                            "TIME TO\nGET UP.",
+                            "GOOD MORNING,\nBESTIE!",
                             color = MaterialTheme.colorScheme.onBackground,
                             fontSize = 36.sp,
                             lineHeight = 40.sp,
@@ -275,7 +274,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Set a daily alarm. Keep it simple.",
+                            "Pick your wake-up vibe.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyLarge,
                         )
@@ -283,7 +282,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                 }
 
                 item {
-                    BrutalistCard(containerColor = ZalarmYellow) {
+                    AccentCard(containerColor = GenzCream, accentColor = GenzCoral) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -291,7 +290,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                         ) {
                             Text(
                                 "SET ALARM",
-                                color = ZalarmInk,
+                                color = GenzViolet,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Black,
                             )
@@ -307,7 +306,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                 ) {
                                     Text(
                                         "HOUR",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = GenzInk,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -339,7 +338,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                 )
                                 Text(
                                     ":",
-                                    color = ZalarmInk,
+                                    color = GenzInk,
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
@@ -356,7 +355,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 "Scroll or tap a value · any minute, any hour.",
-                                color = ZalarmInk,
+                                color = GenzInk,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Spacer(Modifier.height(16.dp))
@@ -371,17 +370,17 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                     imeAction = ImeAction.Done,
                                 ),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = ZalarmInk,
-                                    unfocusedBorderColor = ZalarmInk,
-                                    focusedLabelColor = ZalarmInk,
-                                    unfocusedLabelColor = ZalarmInk,
-                                    focusedTextColor = ZalarmInk,
-                                    unfocusedTextColor = ZalarmInk,
-                                    cursorColor = ZalarmInk,
-                                    focusedContainerColor = ZalarmPaper,
-                                    unfocusedContainerColor = ZalarmPaper,
+                                    focusedBorderColor = GenzViolet,
+                                    unfocusedBorderColor = GenzLavender,
+                                    focusedLabelColor = GenzViolet,
+                                    unfocusedLabelColor = GenzInk,
+                                    focusedTextColor = GenzInk,
+                                    unfocusedTextColor = GenzInk,
+                                    cursorColor = GenzViolet,
+                                    focusedContainerColor = GenzCream,
+                                    unfocusedContainerColor = GenzCream,
                                 ),
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (!validLink) {
@@ -394,7 +393,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "⚠️ In-app playback loops when YouTube allows embedding. Age, region, sign-in, network, or autoplay restrictions may still require a tap or prevent looping.",
+                                "Only public videos allowed by YouTube can play. Tap play in the player to start.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -447,17 +446,17 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                                     }
                                 },
                                 enabled = validLink,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(18.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = ZalarmYellow,
-                                    contentColor = ZalarmInk,
-                                    disabledContainerColor = ZalarmYellow,
-                                    disabledContentColor = ZalarmInk.copy(alpha = 0.45f),
+                                    containerColor = GenzCoral,
+                                    contentColor = GenzInk,
+                                    disabledContainerColor = GenzCoral,
+                                    disabledContentColor = GenzInk.copy(alpha = 0.45f),
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(56.dp)
-                                    .border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
+                                    .border(1.dp, GenzInk, RoundedCornerShape(18.dp)),
                             ) {
                                 Text(
                                     if (editingAlarmId == null) "SAVE ALARM" else "UPDATE ALARM",
@@ -467,7 +466,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                             if (editingAlarmId != null) {
                                 TextButton(
                                     onClick = { resetForm() },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                                    colors = ButtonDefaults.textButtonColors(contentColor = GenzViolet),
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
                                     Text("Never mind · cancel edit")
@@ -491,7 +490,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
                         )
                         Text(
                             "${alarms.count { it.isEnabled }} ACTIVE",
-                            color = ZalarmInk,
+                            color = GenzViolet,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -500,7 +499,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
 
                 if (alarms.isEmpty()) {
                     item {
-                        BrutalistCard(containerColor = ZalarmYellow) {
+                        AccentCard(containerColor = GenzMint, accentColor = GenzViolet) {
                             Text(
                                 "No alarms yet. Add one above to get started.",
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -563,7 +562,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
 
                 item {
                     Text(
-                        "Video alarms open in Zalarm after unlock. YouTube may still require a tap. No link? Sound and vibration.",
+                        "Video alarms open in Zalarm after unlock. Tap play to start. No link? Sound and vibration.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
@@ -579,13 +578,13 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
     deleteCandidate?.let { alarm ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            shape = RoundedCornerShape(4.dp),
-            containerColor = ZalarmPaper,
+            shape = RoundedCornerShape(20.dp),
+            containerColor = GenzCream,
             title = { Text("Delete this alarm?") },
             text = { Text("This alarm and its schedule will be removed.") },
             confirmButton = {
                 TextButton(
-                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                    colors = ButtonDefaults.textButtonColors(contentColor = GenzCoral),
                     onClick = {
                         scope.launch {
                             AlarmScheduler.cancel(context, alarm)
@@ -601,7 +600,7 @@ private fun AlarmScreen(openingHour: Int, openingMinute: Int) {
             dismissButton = {
                 TextButton(
                     onClick = { deleteCandidate = null },
-                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                    colors = ButtonDefaults.textButtonColors(contentColor = GenzViolet),
                 ) {
                     Text("Keep it")
                 }
@@ -617,7 +616,7 @@ private fun AlarmCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    BrutalistCard(containerColor = ZalarmPaper) {
+    AccentCard(containerColor = GenzCream, accentColor = GenzMint) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -638,19 +637,19 @@ private fun AlarmCard(
                     checked = alarm.isEnabled,
                     onCheckedChange = onEnabledChange,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = ZalarmInk,
-                        checkedTrackColor = ZalarmYellow,
-                        checkedBorderColor = ZalarmInk,
-                        uncheckedThumbColor = ZalarmPaper,
-                        uncheckedTrackColor = ZalarmPaper,
-                        uncheckedBorderColor = ZalarmInk,
+                        checkedThumbColor = GenzCream,
+                        checkedTrackColor = GenzViolet,
+                        checkedBorderColor = GenzViolet,
+                        uncheckedThumbColor = GenzLavender,
+                        uncheckedTrackColor = GenzLavender,
+                        uncheckedBorderColor = GenzInk,
                     ),
                 )
             }
             Text(
                 if (alarm.youtubeUrl.isNotBlank()) "VIDEO ALARM · IN-APP PLAYER"
                 else "SOUND ALARM · SOUND + VIBRATION",
-                color = ZalarmInk,
+                color = GenzViolet,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -671,15 +670,15 @@ private fun AlarmCard(
             ) {
                 TextButton(
                     onClick = onEdit,
-                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                    colors = ButtonDefaults.textButtonColors(contentColor = GenzViolet),
                 ) {
-                    Text("EDIT", color = ZalarmInk, fontWeight = FontWeight.Bold)
+                    Text("EDIT", color = GenzViolet, fontWeight = FontWeight.Bold)
                 }
                 TextButton(
                     onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                    colors = ButtonDefaults.textButtonColors(contentColor = GenzCoral),
                 ) {
-                    Text("DELETE", color = ZalarmInk, fontWeight = FontWeight.Bold)
+                    Text("DELETE", color = GenzCoral, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -687,11 +686,12 @@ private fun AlarmCard(
 }
 
 @Composable
-private fun BrutalistCard(
+private fun AccentCard(
     containerColor: Color,
+    accentColor: Color,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -701,14 +701,13 @@ private fun BrutalistCard(
             modifier = Modifier
                 .matchParentSize()
                 .offset(x = 4.dp, y = 4.dp)
-                .background(ZalarmInk, shape),
+                .background(accentColor, shape),
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = containerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = BorderStroke(2.dp, ZalarmInk),
             content = content,
         )
     }
@@ -783,8 +782,8 @@ private fun requestFullScreenAlarmAccess(
 
 @Suppress("DEPRECATION")
 private fun styleSystemBars(window: Window) {
-    window.statusBarColor = ZalarmPaper.toArgb()
-    window.navigationBarColor = ZalarmPaper.toArgb()
+    window.statusBarColor = GenzLavender.toArgb()
+    window.navigationBarColor = GenzLavender.toArgb()
     WindowInsetsControllerCompat(window, window.decorView).apply {
         isAppearanceLightStatusBars = true
         isAppearanceLightNavigationBars = true

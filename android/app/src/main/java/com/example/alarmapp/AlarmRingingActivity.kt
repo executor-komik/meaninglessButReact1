@@ -161,8 +161,8 @@ class AlarmRingingActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private fun styleSystemBars() {
-        window.statusBarColor = ZalarmPaper.toArgb()
-        window.navigationBarColor = ZalarmPaper.toArgb()
+        window.statusBarColor = GenzLavender.toArgb()
+        window.navigationBarColor = GenzLavender.toArgb()
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
@@ -194,7 +194,7 @@ private fun AlarmRingingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZalarmPaper)
+            .background(GenzLavender)
             .safeDrawingPadding()
             .padding(28.dp),
         contentAlignment = Alignment.Center,
@@ -208,7 +208,7 @@ private fun AlarmRingingScreen(
         ) {
             Text(
                 if (youtubeUrl.isBlank()) "ZALARM" else "VIDEO ALARM",
-                color = ZalarmInk,
+                color = GenzViolet,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
             )
@@ -216,13 +216,13 @@ private fun AlarmRingingScreen(
             val now = LocalTime.now()
             Box(
                 modifier = Modifier
-                    .background(ZalarmYellow, RoundedCornerShape(4.dp))
-                    .border(3.dp, ZalarmInk, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                    .background(GenzCoral, RoundedCornerShape(22.dp))
+                    .border(2.dp, GenzInk, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
             ) {
                 Text(
                     String.format(Locale.getDefault(), "%02d:%02d", now.hour, now.minute),
-                    color = ZalarmInk,
+                    color = GenzInk,
                     fontSize = 76.sp,
                     fontWeight = FontWeight.Black,
                 )
@@ -234,8 +234,7 @@ private fun AlarmRingingScreen(
                     youtubeUrl.isBlank() -> "A new day is waiting for you."
                     !deviceUnlocked -> "Your alarm sound is on. Unlock your phone to play the video."
                     videoId == null -> "This isn’t a supported YouTube video link."
-                    else ->
-                        "Autoplay and looping are requested. YouTube may still require a tap, sign-in, or age/region access."
+                    else -> "Tap play in the video to start. YouTube may require sign-in or age/region access."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -245,31 +244,31 @@ private fun AlarmRingingScreen(
 
             Button(
                 onClick = onSnooze,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ZalarmYellow,
-                    contentColor = ZalarmInk,
+                    containerColor = GenzMint,
+                    contentColor = GenzInk,
                 ),
-                modifier = Modifier.border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
+                modifier = Modifier.border(1.dp, GenzInk, RoundedCornerShape(18.dp)),
             ) {
                 Text("SNOOZE 10 MIN", fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ZalarmPaper,
-                    contentColor = ZalarmInk,
+                    containerColor = GenzCoral,
+                    contentColor = GenzInk,
                 ),
-                modifier = Modifier.border(2.dp, ZalarmInk, RoundedCornerShape(4.dp)),
+                modifier = Modifier.border(1.dp, GenzInk, RoundedCornerShape(18.dp)),
             ) {
                 Text("DISMISS", fontWeight = FontWeight.Bold)
             }
 
             if (deviceUnlocked && videoId != null) {
                 Spacer(Modifier.height(24.dp))
-                YouTubeVideoPlayer(
+                YouTubeWatchPage(
                     videoId = videoId,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -279,8 +278,8 @@ private fun AlarmRingingScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "If embedding is blocked, the watch page opens instead and may not loop.",
-                    color = ZalarmInk,
+                    "Tap play to start. Videos play once.",
+                    color = GenzInk,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -290,7 +289,7 @@ private fun AlarmRingingScreen(
                             playerLoadFailed = false
                             playerReloadToken++
                         },
-                        colors = ButtonDefaults.textButtonColors(contentColor = ZalarmInk),
+                        colors = ButtonDefaults.textButtonColors(contentColor = GenzViolet),
                     ) {
                         Text("RETRY VIDEO")
                     }

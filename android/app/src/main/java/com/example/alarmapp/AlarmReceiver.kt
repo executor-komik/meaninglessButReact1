@@ -30,6 +30,7 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         val deviceLocked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val isSnooze = AlarmScheduler.isSnoozeIntent(intent)
         val appIsVisible = ProcessLifecycleOwner.get()
             .lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
@@ -41,12 +42,16 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 val alarm = AlarmDatabase.getInstance(context).alarmDao().getAlarmById(alarmId)
                 if (alarm != null && alarm.isEnabled) {
-                    try {
-                        AlarmScheduler.schedule(context, alarm)
-                    } catch (error: IllegalStateException) {
-                        Log.e(TAG, "Could not schedule the next occurrence of alarm $alarmId.", error)
-                    } catch (error: SecurityException) {
-                        Log.e(TAG, "Exact alarm access was revoked for alarm $alarmId.", error)
+                    if (!isSnooze) {
+                        try {
+                            AlarmScheduler.schedule(context, alarm)
+                        } catch (error: IllegalStateException) {
+                            Log.e(TAG, "Could not schedule the next occurrence of alarm $alarmId.", error)
+                        } catch (error: SecurityException) {
+                            Log.e(TAG, "Exact alarm access was revoked for alarm $alarmId.", error)
+                        }
+                    } else {
+                        Log.i(TAG, "Snoozed alarm $alarmId fired.")
                     }
 
                     try {

@@ -12,6 +12,7 @@ import java.time.ZoneId
 
 object AlarmScheduler {
     private const val EXTRA_ALARM_ID = "com.example.alarmapp.ALARM_ID"
+    private const val EXTRA_IS_SNOOZE = "com.example.alarmapp.IS_SNOOZE"
     private const val SNOOZE_MINUTES = 10L
 
     fun canScheduleExactAlarms(context: Context): Boolean {
@@ -25,23 +26,29 @@ object AlarmScheduler {
             "Allow Alarms & reminders access to schedule this alarm."
         }
 
-        scheduleAt(context, alarm, nextDailyTriggerMillis(alarm))
+        cancelPendingIntent(context, alarm, isSnooze = true)
+        scheduleAt(context, alarm, nextDailyTriggerMillis(alarm), isSnooze = false)
     }
 
     fun scheduleSnooze(context: Context, alarm: AlarmEntity) {
         check(canScheduleExactAlarms(context)) {
             "Allow Alarms & reminders access to snooze this alarm."
         }
-        val triggerAtMillis = System.currentTimeMillis() + SNOOZE_MINUTES * 60 * 1000
-        scheduleAt(context, alarm, triggerAtMillis)
+        val triggerAtMillis = snoozeTriggerMillis(System.currentTimeMillis())
+        scheduleAt(context, alarm, triggerAtMillis, isSnooze = true)
     }
 
-    private fun scheduleAt(context: Context, alarm: AlarmEntity, triggerAtMillis: Long) {
+    private fun scheduleAt(
+        context: Context,
+        alarm: AlarmEntity,
+        triggerAtMillis: Long,
+        isSnooze: Boolean,
+    ) {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         alarmManager.setExactAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             triggerAtMillis,
-            pendingIntent(context, alarm),
+            pendingIntent(context, alarm, isSnooze),
         )
     }
 
@@ -55,20 +62,35 @@ object AlarmScheduler {
     }
 
     fun cancel(context: Context, alarm: AlarmEntity) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val pendingIntent = pendingIntent(context, alarm)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        cancelPendingIntent(context, alarm, isSnooze = false)
+        cancelPendingIntent(context, alarm, isSnooze = true)
     }
 
     internal fun alarmIdFromIntent(intent: Intent): Int =
         intent.getIntExtra(EXTRA_ALARM_ID, 0)
 
-    internal fun pendingIntent(context: Context, alarm: AlarmEntity): PendingIntent {
+    internal fun isSnoozeIntent(intent: Intent): Boolean =
+        intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)
+
+    internal fun snoozeTriggerMillis(nowMillis: Long): Long =
+        nowMillis + SNOOZE_MINUTES * 60 * 1000
+
+    private fun cancelPendingIntent(context: Context, alarm: AlarmEntity, isSnooze: Boolean) {
+        val pendingIntent = pendingIntent(context, alarm, isSnooze)
+        context.getSystemService(AlarmManager::class.java).cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
+
+    private fun pendingIntent(
+        context: Context,
+        alarm: AlarmEntity,
+        isSnooze: Boolean,
+    ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = "com.example.alarmapp.ALARM_TRIGGERED"
-            data = Uri.parse("alarm://${alarm.id}")
+            action = if (isSnooze) ACTION_SNOOZE_TRIGGERED else ACTION_ALARM_TRIGGERED
+            data = Uri.parse("${if (isSnooze) "alarm-snooze" else "alarm"}://${alarm.id}")
             putExtra(EXTRA_ALARM_ID, alarm.id)
+            putExtra(EXTRA_IS_SNOOZE, isSnooze)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -77,4 +99,7 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private const val ACTION_ALARM_TRIGGERED = "com.example.alarmapp.ALARM_TRIGGERED"
+    private const val ACTION_SNOOZE_TRIGGERED = "com.example.alarmapp.SNOOZE_TRIGGERED"
 }

@@ -80,7 +80,7 @@ fun TimeWheelPicker(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(WHEEL_ITEM_HEIGHT)
-                .background(ZalarmBlue),
+                .background(GenzMint),
         )
         LazyColumn(
             state = listState,
@@ -107,7 +107,7 @@ fun TimeWheelPicker(
                 ) {
                     Text(
                         text = String.format(Locale.ROOT, "%02d", itemValue),
-                        color = ZalarmInk.copy(alpha = if (isSelected) 1f else 0.45f),
+                        color = GenzInk.copy(alpha = if (isSelected) 1f else 0.45f),
                         fontSize = if (isSelected) 32.sp else 24.sp,
                         fontWeight = if (isSelected) {
                             FontWeight.Bold
